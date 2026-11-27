@@ -58,7 +58,42 @@ class EncryptedCastsTest extends TestCase
         $this->assertTrue(LedgerCipher::isEncrypted($stored));
         $this->assertNotSame($stored, $cast->set(new Expense, 'items', $list, []));
 
-        $this->assertSame($list, $cast->get(new Expense, 'items', $stored, []));
+        $this->assertSame([
+            ['name' => 'Adobo', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500],
+            ['name' => 'Rice', 'quantity' => 1, 'unit_amount' => 1000, 'amount' => 1000],
+        ], $cast->get(new Expense, 'items', $stored, []));
+    }
+
+    public function test_items_cast_reads_an_old_stored_item_as_quantity_one(): void
+    {
+        $cast = new EncryptedItems;
+
+        $this->assertSame(
+            [['name' => 'Adobo', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500]],
+            $cast->get(new Expense, 'items', LedgerCipher::encrypt('[{"name":"Adobo","amount":4500}]'), []),
+        );
+    }
+
+    // The stored `amount` is what keeps the previous release's cast reading new items
+    // during a deploy overlap or a rollback.
+    public function test_items_cast_stores_the_line_total_beside_quantity_and_unit_amount(): void
+    {
+        $cast = new EncryptedItems;
+
+        $stored = $cast->set(new Expense, 'items', [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]], []);
+
+        $this->assertSame(
+            [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000, 'amount' => 9000]],
+            json_decode(LedgerCipher::decrypt((string) $stored), true),
+        );
+    }
+
+    public function test_items_cast_recomputes_a_disagreeing_stored_amount(): void
+    {
+        $cast = new EncryptedItems;
+        $stored = LedgerCipher::encrypt('[{"name":"Fish","quantity":2,"unit_amount":500,"amount":1}]');
+
+        $this->assertSame(1000, $cast->get(new Expense, 'items', $stored, [])[0]['amount']);
     }
 
     public function test_items_cast_stores_an_empty_list_as_null(): void
@@ -117,7 +152,7 @@ class EncryptedCastsTest extends TestCase
         $expense = Expense::factory()->create(['items' => [['name' => 'Adobo', 'amount' => 4500]]]);
 
         $fresh = Expense::withoutGlobalScopes()->findOrFail($expense->id);
-        $this->assertSame([['name' => 'Adobo', 'amount' => 4500]], $fresh->items);
+        $this->assertSame([['name' => 'Adobo', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500]], $fresh->items);
         $this->assertFalse($fresh->isDirty('items'));
 
         $fresh->items = [['name' => 'Adobo', 'amount' => 4500]];

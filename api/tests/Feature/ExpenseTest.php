@@ -41,7 +41,10 @@ class ExpenseTest extends TestCase
 
         $this->assertSame([], $this->getJson("/api/expenses/{$plain->id}")->json('data.items'));
         $this->assertSame(
-            [['name' => 'Rice', 'amount' => 1000], ['name' => 'Adobo', 'amount' => 4500]],
+            [
+                ['name' => 'Rice', 'quantity' => 1, 'unit_amount' => 1000, 'amount' => 1000],
+                ['name' => 'Adobo', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500],
+            ],
             $this->getJson("/api/expenses/{$itemised->id}")->json('data.items'),
         );
     }

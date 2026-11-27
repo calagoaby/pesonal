@@ -37,13 +37,26 @@ class RecurringItemsTest extends TestCase
         return [['name' => 'Rice', 'amount' => 4500], ['name' => 'Adobo', 'amount' => 1000]];
     }
 
+    /**
+     * How old-shape items read back now: quantity 1, the price as the unit price.
+     *
+     * @param  list<array{name: string, amount: int}>  $items
+     * @return list<array{name: string, quantity: int, unit_amount: int, amount: int}>
+     */
+    private function read(array $items): array
+    {
+        return array_map(fn (array $item) => [
+            'name' => $item['name'], 'quantity' => 1, 'unit_amount' => $item['amount'], 'amount' => $item['amount'],
+        ], $items);
+    }
+
     public function test_create_with_items_returns_them_in_order(): void
     {
         $response = $this->postJson('/api/recurring', $this->payload(['items' => $this->stored()]));
 
         $response->assertCreated();
-        $this->assertSame($this->stored(), $response->json('data.items'));
-        $this->assertSame($this->stored(), Recurring::first()->items);
+        $this->assertSame($this->read($this->stored()), $response->json('data.items'));
+        $this->assertSame($this->read($this->stored()), Recurring::first()->items);
     }
 
     public function test_create_without_items_reads_back_an_empty_list(): void
@@ -87,7 +100,7 @@ class RecurringItemsTest extends TestCase
 
         $this->patchJson("/api/recurring/{$recurring->id}", ['amount' => 6000])->assertOk();
 
-        $this->assertSame($this->stored(), $recurring->fresh()->items);
+        $this->assertSame($this->read($this->stored()), $recurring->fresh()->items);
     }
 
     public function test_patch_empty_items_clears_them(): void
@@ -108,7 +121,7 @@ class RecurringItemsTest extends TestCase
 
         $this->patchJson("/api/recurring/{$recurring->id}", ['items' => $new])->assertOk();
 
-        $this->assertSame($new, $recurring->fresh()->items);
+        $this->assertSame($this->read($new), $recurring->fresh()->items);
     }
 
     public function test_patch_without_amount_or_items_ignores_an_over_total_record(): void
@@ -119,7 +132,7 @@ class RecurringItemsTest extends TestCase
 
         $this->patchJson("/api/recurring/{$recurring->id}", ['active' => false])->assertOk();
 
-        $this->assertSame([['name' => 'Big', 'amount' => 6000]], $recurring->fresh()->items);
+        $this->assertSame($this->read([['name' => 'Big', 'amount' => 6000]]), $recurring->fresh()->items);
     }
 
     /** @return array<string, array{mixed, string}> */
@@ -160,7 +173,7 @@ class RecurringItemsTest extends TestCase
         $response = $this->postJson('/api/recurring', $this->payload(['items' => [['name' => "  $name  ", 'amount' => 100, 'extra' => 'x']]]));
 
         $response->assertCreated();
-        $this->assertSame([['name' => $name, 'amount' => 100]], $response->json('data.items'));
+        $this->assertSame($this->read([['name' => $name, 'amount' => 100]]), $response->json('data.items'));
     }
 
     public function test_another_users_standing_order_is_still_404_with_items(): void

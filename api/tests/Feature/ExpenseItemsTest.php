@@ -37,13 +37,26 @@ class ExpenseItemsTest extends TestCase
         return [['name' => 'Rice', 'amount' => 4500], ['name' => 'Adobo', 'amount' => 1000]];
     }
 
+    /**
+     * How old-shape items read back now: quantity 1, the price as the unit price.
+     *
+     * @param  list<array{name: string, amount: int}>  $items
+     * @return list<array{name: string, quantity: int, unit_amount: int, amount: int}>
+     */
+    private function read(array $items): array
+    {
+        return array_map(fn (array $item) => [
+            'name' => $item['name'], 'quantity' => 1, 'unit_amount' => $item['amount'], 'amount' => $item['amount'],
+        ], $items);
+    }
+
     public function test_create_with_items_returns_them_in_order(): void
     {
         $response = $this->postJson('/api/expenses', $this->payload(['items' => $this->stored()]));
 
         $response->assertCreated();
-        $this->assertSame($this->stored(), $response->json('data.items'));
-        $this->assertSame($this->stored(), Expense::first()->items);
+        $this->assertSame($this->read($this->stored()), $response->json('data.items'));
+        $this->assertSame($this->read($this->stored()), Expense::first()->items);
     }
 
     public function test_create_without_items_reads_back_an_empty_list(): void
@@ -87,7 +100,7 @@ class ExpenseItemsTest extends TestCase
 
         $this->patchJson("/api/expenses/{$expense->id}", ['amount' => 6000])->assertOk();
 
-        $this->assertSame($this->stored(), $expense->fresh()->items);
+        $this->assertSame($this->read($this->stored()), $expense->fresh()->items);
     }
 
     public function test_patch_empty_items_clears_them(): void
@@ -108,7 +121,7 @@ class ExpenseItemsTest extends TestCase
 
         $this->patchJson("/api/expenses/{$expense->id}", ['items' => $new])->assertOk();
 
-        $this->assertSame($new, $expense->fresh()->items);
+        $this->assertSame($this->read($new), $expense->fresh()->items);
     }
 
     public function test_patch_without_amount_or_items_ignores_an_over_total_record(): void
@@ -119,7 +132,7 @@ class ExpenseItemsTest extends TestCase
 
         $this->patchJson("/api/expenses/{$expense->id}", ['date' => '2026-06-20'])->assertOk();
 
-        $this->assertSame([['name' => 'Big', 'amount' => 6000]], $expense->fresh()->items);
+        $this->assertSame($this->read([['name' => 'Big', 'amount' => 6000]]), $expense->fresh()->items);
     }
 
     /** @return array<string, array{mixed, string}> */
@@ -160,7 +173,7 @@ class ExpenseItemsTest extends TestCase
         $response = $this->postJson('/api/expenses', $this->payload(['items' => [['name' => "  $name  ", 'amount' => 100, 'extra' => 'x']]]));
 
         $response->assertCreated();
-        $this->assertSame([['name' => $name, 'amount' => 100]], $response->json('data.items'));
+        $this->assertSame($this->read([['name' => $name, 'amount' => 100]]), $response->json('data.items'));
     }
 
     public function test_another_users_expense_is_still_404_with_items(): void
@@ -179,7 +192,7 @@ class ExpenseItemsTest extends TestCase
         $response = $this->postJson("/api/expenses/{$expense->id}/restore");
 
         $response->assertOk();
-        $this->assertSame($this->stored(), $response->json('data.items'));
-        $this->assertSame($this->stored(), Expense::find($expense->id)->items);
+        $this->assertSame($this->read($this->stored()), $response->json('data.items'));
+        $this->assertSame($this->read($this->stored()), Expense::find($expense->id)->items);
     }
 }

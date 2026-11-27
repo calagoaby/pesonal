@@ -267,7 +267,10 @@ class MaterializationTest extends TestCase
         $this->assertSame(1, $this->materialize(Carbon::create(2026, 6, 20)));
 
         $expense = Expense::query()->where('recurring_id', $template->id)->sole();
-        $this->assertSame($items, $expense->items);
+        $this->assertSame([
+            ['name' => 'Rice', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500],
+            ['name' => 'Adobo', 'quantity' => 1, 'unit_amount' => 1000, 'amount' => 1000],
+        ], $expense->items);
         // Each write gets a fresh IV, so the copy is its own ciphertext.
         $this->assertNotSame(
             DB::table('recurring')->where('id', $template->id)->value('items'),
@@ -283,6 +286,6 @@ class MaterializationTest extends TestCase
 
         $this->patchJson("/api/recurring/{$template->id}", ['items' => [['name' => 'Fish', 'amount' => 100]]])->assertOk();
 
-        $this->assertSame($old, Expense::query()->where('recurring_id', $template->id)->sole()->items);
+        $this->assertSame([['name' => 'Rice', 'quantity' => 1, 'unit_amount' => 4500, 'amount' => 4500]], Expense::query()->where('recurring_id', $template->id)->sole()->items);
     }
 }

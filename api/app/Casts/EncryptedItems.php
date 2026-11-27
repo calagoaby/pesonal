@@ -2,6 +2,7 @@
 
 namespace App\Casts;
 
+use App\Support\ItemList;
 use App\Support\LedgerCipher;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\ComparesCastableAttributes;
@@ -9,12 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use JsonException;
 use UnexpectedValueException;
 
-/** @implements CastsAttributes<list<array{name: string, amount: int}>, list<array{name: string, amount: int}>|null> */
+/** @implements CastsAttributes<list<array{name: string, quantity: int, unit_amount: int, amount: int}>, list<array<string, mixed>>|null> */
 final class EncryptedItems implements CastsAttributes, ComparesCastableAttributes
 {
     /**
      * @param  array<string, mixed>  $attributes
-     * @return list<array{name: string, amount: int}>
+     * @return list<array{name: string, quantity: int, unit_amount: int, amount: int}>
      */
     public function get(Model $model, string $key, mixed $value, array $attributes): array
     {
@@ -32,9 +33,7 @@ final class EncryptedItems implements CastsAttributes, ComparesCastableAttribute
             return null;
         }
 
-        $this->assertStorable($value);
-
-        return LedgerCipher::encrypt(json_encode($value, JSON_THROW_ON_ERROR));
+        return LedgerCipher::encrypt(json_encode($this->storable($value), JSON_THROW_ON_ERROR));
     }
 
     // Every save re-runs set() with a fresh IV, so comparing ciphertext would mark an
@@ -44,21 +43,23 @@ final class EncryptedItems implements CastsAttributes, ComparesCastableAttribute
         return $this->items($firstValue) === $this->items($secondValue);
     }
 
-    // The same bar get() holds: a write it would refuse must fail here, not 500 the list later.
-    private function assertStorable(mixed $value): void
+    /**
+     * The same bar get() holds: a write it would refuse must fail here, not 500 the list
+     * later. Stored with `amount` (the line total) so the release before quantities, which
+     * reads only `name` and `amount`, can still read it during a deploy or a rollback.
+     *
+     * @return list<array{name: string, quantity: int, unit_amount: int, amount: int}>
+     */
+    private function storable(mixed $value): array
     {
         if (! is_array($value) || ! array_is_list($value)) {
             throw new UnexpectedValueException('Items must be a list.');
         }
 
-        foreach ($value as $item) {
-            if (! is_array($item) || ! is_string($item['name'] ?? null) || ! is_int($item['amount'] ?? null)) {
-                throw new UnexpectedValueException('An item must be a name and an amount.');
-            }
-        }
+        return ItemList::normalize($value);
     }
 
-    /** @return list<array{name: string, amount: int}> */
+    /** @return list<array{name: string, quantity: int, unit_amount: int, amount: int}> */
     private function items(mixed $value): array
     {
         if ($value === null) {
@@ -75,16 +76,10 @@ final class EncryptedItems implements CastsAttributes, ComparesCastableAttribute
             throw new UnexpectedValueException('The stored items are not a list.');
         }
 
-        $items = [];
-
-        foreach ($decoded as $item) {
-            if (! is_array($item) || ! is_string($item['name'] ?? null) || ! is_int($item['amount'] ?? null)) {
-                throw new UnexpectedValueException('A stored item is not a name and an amount.');
-            }
-
-            $items[] = ['name' => $item['name'], 'amount' => $item['amount']];
+        try {
+            return ItemList::normalize($decoded);
+        } catch (UnexpectedValueException $e) {
+            throw new UnexpectedValueException('A stored item is not a name and a price.', 0, $e);
         }
-
-        return $items;
     }
 }

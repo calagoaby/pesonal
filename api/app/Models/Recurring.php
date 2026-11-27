@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $end_date
  * @property Money $amount
  * @property int $user_id
- * @property list<array{name: string, amount: int}> $items
+ * @property list<array{name: string, quantity: int, unit_amount: int, amount: int}> $items
  */
 #[Fillable(['amount', 'note', 'items', 'day_of_month', 'start_date', 'end_date', 'active', 'category_id'])]
 class Recurring extends Model
@@ -45,7 +45,7 @@ class Recurring extends Model
         return [
             'amount' => MoneyCast::class, // centavos, bound to the Money VO, stored encrypted
             'note' => EncryptedText::class,
-            'items' => EncryptedItems::class, // list of {name, amount in centavos}, stored encrypted; null when empty
+            'items' => EncryptedItems::class, // list of {name, quantity, unit_amount, amount = the line total}, centavos, stored encrypted; null when empty
             'day_of_month' => 'integer',
             // Format pins the stored string to YYYY-MM-DD — materialization compares these
             // as strings, and a bare 'date' cast would write a time component.
