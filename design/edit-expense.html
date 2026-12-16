@@ -20,7 +20,8 @@
   ITEMS: same section as add-expense.html, seeded from the entry's `items`. Save always
   sends the whole list (`[]` clears it). Over the total (cell 3) — also reached by
   LOWERING the total under existing items: the header's "optional" becomes a red counter
-  "₱items of ₱total", every price past the total turns red, a line under the list says by
+  "₱items of ₱total" (sum of LINE TOTALS), every line total past the total turns red
+  (raising a quantity gets there too), a line under the list says by
   how much, and the stamp is disabled until it fits. Never computed: the total stays typed.
   Token rule: var(--…) → use that token in the app; literal px → intentional one-off.
 */
@@ -78,6 +79,13 @@ body{font-family:var(--sans);background:#d8d1c2;min-height:100vh;padding:30px 16
 .item .p{font-variant-numeric:tabular-nums}
 .item .p.past{color:var(--stamp)}
 .item .x{color:var(--faded);font-size:10px;margin-left:var(--space-s)}
+/* line 2 of an item: quantity stepper + unit price (see add-expense.html) */
+.qty{display:flex;align-items:center;gap:var(--space-s);padding:0 2px 6px;font-size:var(--text-label);color:var(--faded);font-variant-numeric:tabular-nums}
+.qty .step{display:inline-flex;align-items:center;border:1.5px solid var(--perforation);border-radius:var(--radius-pill)}
+.qty .step span{padding:0 7px;line-height:20px}
+.qty .step .v{color:var(--ink);min-width:18px;text-align:center}
+.qty .step .b{color:var(--stamp)}
+.qty .step .b.off{color:var(--perforation)}
 .additem{display:flex;align-items:center;gap:6px;padding:var(--space-s) 2px;font-size:var(--text-label);letter-spacing:.1em;text-transform:uppercase;color:var(--stamp)}
 .additem i{font-size:10px}
 .itemerr{font-family:var(--sans);font-size:var(--text-label);color:var(--stamp);margin-top:var(--space-s);line-height:1.5}
@@ -144,7 +152,9 @@ body{font-family:var(--sans);background:#d8d1c2;min-height:100vh;padding:30px 16
 </div>
 <div class="sechead"><span>Items</span><span>optional</span></div>
 <div class="item"><span class="n">Kare-kare</span><span class="l"></span><span class="p">₱450.00</span><i class="pi pi-times x" aria-label="Remove Kare-kare"></i></div>
-<div class="item"><span class="n">Rice ×4</span><span class="l"></span><span class="p">₱120.00</span><i class="pi pi-times x" aria-label="Remove Rice ×4"></i></div>
+<div class="qty"><span class="step"><span class="b off">−</span><span class="v">1</span><span class="b">+</span></span><span class="u">× ₱450.00 each</span></div>
+<div class="item"><span class="n">Rice</span><span class="l"></span><span class="p">₱120.00</span><i class="pi pi-times x" aria-label="Remove Rice"></i></div>
+<div class="qty"><span class="step"><span class="b">−</span><span class="v">4</span><span class="b">+</span></span><span class="u">× ₱30.00 each</span></div>
 <div class="additem"><i class="pi pi-plus"></i>Add item</div>
 <div class="voidrow"><i class="pi pi-trash"></i>Void this entry</div>
 <div class="audit">Recorded Jun 17, 2026 · 10:03<br>Last changed Jun 17, 2026 · 10:03</div>
@@ -211,8 +221,11 @@ body{font-family:var(--sans);background:#d8d1c2;min-height:100vh;padding:30px 16
 <div class="field"><span class="lbl">Note</span><span class="val"><span class="note">Lunch</span><i class="pi pi-pencil"></i></span></div>
 <div class="sechead"><span>Items</span><span class="over">₱65.00 of ₱55.00</span></div>
 <div class="item"><span class="n">Adobo</span><span class="l"></span><span class="p">₱45.00</span><i class="pi pi-times x" aria-label="Remove Adobo"></i></div>
+<div class="qty"><span class="step"><span class="b off">−</span><span class="v">1</span><span class="b">+</span></span><span class="u">× ₱45.00 each</span></div>
 <div class="item"><span class="n">Rice</span><span class="l"></span><span class="p">₱10.00</span><i class="pi pi-times x" aria-label="Remove Rice"></i></div>
+<div class="qty"><span class="step"><span class="b off">−</span><span class="v">1</span><span class="b">+</span></span><span class="u">× ₱10.00 each</span></div>
 <div class="item"><span class="n">Iced tea</span><span class="l"></span><span class="p past">₱10.00</span><i class="pi pi-times x" aria-label="Remove Iced tea"></i></div>
+<div class="qty"><span class="step"><span class="b off">−</span><span class="v">1</span><span class="b">+</span></span><span class="u">× ₱10.00 each</span></div>
 <div class="additem"><i class="pi pi-plus"></i>Add item</div>
 <div class="itemerr">The items add up to ₱10.00 more than the total. Raise the total or trim an item.</div>
 </div>

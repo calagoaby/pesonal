@@ -17,7 +17,7 @@
       length, so 29/30/31 must say so out loud or February silently surprises you.
     · ACTIVE toggle — pause without deleting. Paused orders stop materializing
       and drop out of the monthly commitment total on recurring.html.
-  ITEMS: optional, under the note — the same section as the expense form (see edit-expense.html for the over-total state). Saved with the template; every charge it materializes gets a copy. Same rule: less or equal to the amount, never more.
+  ITEMS: optional, under the note — the same section as the expense form, two lines per item with a quantity (see add-expense.html; edit-expense.html for the over-total state). Every charge copies the quantities. Saved with the template; every charge it materializes gets a copy. Same rule: less or equal to the amount, never more.
   END DATE is nullable in the contract → "No end" is a first-class choice, not blank.
   Token rule: var(--…) → use that token in the app; literal px → intentional one-off.
 */
@@ -76,6 +76,13 @@ body{font-family:var(--sans);background:#d8d1c2;min-height:100vh;padding:30px 16
 .item .l{flex:1;min-width:var(--space-l);border-bottom:1.5px dotted var(--perforation);margin:0 var(--space-s);transform:translateY(-3px)}
 .item .p{font-variant-numeric:tabular-nums}
 .item .x{color:var(--faded);font-size:10px;margin-left:var(--space-s)}
+/* line 2 of an item: quantity stepper + unit price (see add-expense.html) */
+.qty{display:flex;align-items:center;gap:var(--space-s);padding:0 2px 6px;font-size:var(--text-label);color:var(--faded);font-variant-numeric:tabular-nums}
+.qty .step{display:inline-flex;align-items:center;border:1.5px solid var(--perforation);border-radius:var(--radius-pill)}
+.qty .step span{padding:0 7px;line-height:20px}
+.qty .step .v{color:var(--ink);min-width:18px;text-align:center}
+.qty .step .b{color:var(--stamp)}
+.qty .step .b.off{color:var(--perforation)}
 .additem{display:flex;align-items:center;gap:6px;padding:var(--space-s) 2px;font-size:var(--text-label);letter-spacing:.1em;text-transform:uppercase;color:var(--stamp)}
 .additem i{font-size:10px}
 /* toggle */
@@ -140,7 +147,9 @@ body{font-family:var(--sans);background:#d8d1c2;min-height:100vh;padding:30px 16
 </div>
 <div class="sechead"><span>Items</span><span>optional</span></div>
 <div class="item"><span class="n">Rent</span><span class="l"></span><span class="p">₱12,000.00</span><i class="pi pi-times x" aria-label="Remove Rent"></i></div>
+<div class="qty"><span class="step"><span class="b off">−</span><span class="v">1</span><span class="b">+</span></span><span class="u">× ₱12,000.00 each</span></div>
 <div class="item"><span class="n">Parking</span><span class="l"></span><span class="p">₱2,000.00</span><i class="pi pi-times x" aria-label="Remove Parking"></i></div>
+<div class="qty"><span class="step"><span class="b">−</span><span class="v">2</span><span class="b">+</span></span><span class="u">× ₱1,000.00 each</span></div>
 <div class="additem"><i class="pi pi-plus"></i>Add item</div>
 <div class="field">
 <span class="lbl">Every</span>
