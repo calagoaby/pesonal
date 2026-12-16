@@ -4,7 +4,11 @@ import type { CategoryRef } from './Category'
 /** What part of a total was spent on. Never adds up to more than the record's amount. */
 export interface ExpenseItem {
     name: string
-    /** centavos */
+    /** whole number, 1-999 */
+    quantity: number
+    /** centavos, the price of one */
+    unit_amount: number
+    /** centavos, the line total: always quantity × unit_amount */
     amount: number
 }
 

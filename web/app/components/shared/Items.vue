@@ -31,7 +31,12 @@ const {
     openPrice,
     addItem,
     removeItem,
-    missingPart
+    missingPart,
+    canDecrease,
+    canIncrease,
+    stepQuantity,
+    handleQuantityInput,
+    handleQuantityBlur
 } = useItems(items, () => props.total, () => props.errors ?? {})
 </script>
 
@@ -63,14 +68,50 @@ const {
                 <span class="leader" />
                 <button
                     class="price"
-                    :class="{ past: past_total_keys.has(row.key), missing: missingPart(row) === 'price', empty: row.amount === 0 }"
-                    :aria-label="`Price of ${row.name.trim() || 'this item'}`"
+                    :class="{ past: past_total_keys.has(row.key), missing: missingPart(row) === 'price', empty: row.unit_amount === 0 }"
+                    :aria-label="`Line total of ${row.name.trim() || 'this item'}`"
                     @click="openPrice(row.key)"
                 >
-                    {{ formatAmountWithCurrency(row.amount) }}
+                    {{ formatAmountWithCurrency(lineTotal(row)) }}
                 </button>
                 <button class="remove" :aria-label="`Remove ${row.name.trim() || 'this item'}`" @click="removeItem(row.key)">
                     <Times />
+                </button>
+            </div>
+            <div class="qty">
+                <span class="stepper">
+                    <button
+                        class="step"
+                        :disabled="!canDecrease(row)"
+                        :aria-label="`One fewer ${row.name.trim() || 'of this item'}`"
+                        @click="stepQuantity(row.key, -1)"
+                    >
+                        −
+                    </button>
+                    <input
+                        :value="row.quantity || ''"
+                        class="count"
+                        inputmode="numeric"
+                        :aria-label="`Quantity of ${row.name.trim() || 'this item'}`"
+                        @input="handleQuantityInput(row.key, $event)"
+                        @blur="handleQuantityBlur(row.key)"
+                    >
+                    <button
+                        class="step"
+                        :disabled="!canIncrease(row)"
+                        :aria-label="`One more ${row.name.trim() || 'of this item'}`"
+                        @click="stepQuantity(row.key, 1)"
+                    >
+                        +
+                    </button>
+                </span>
+                <button
+                    class="unit"
+                    :class="{ empty: row.unit_amount === 0 }"
+                    :aria-label="`Price of one ${row.name.trim() || 'of this item'}`"
+                    @click="openPrice(row.key)"
+                >
+                    × {{ formatAmountWithCurrency(row.unit_amount) }} each
                 </button>
             </div>
             <p v-if="row_errors.has(row.key)" class="error row-error">{{ row_errors.get(row.key) }}</p>
@@ -89,7 +130,7 @@ const {
     <SharedKeypad
         v-model:open="is_keypad_open"
         v-model:amount="editing_amount"
-        title="Item price"
+        title="Price of one"
     />
 </template>
 
@@ -187,6 +228,68 @@ const {
     :deep(.p-icon) {
         width: 10px;
         height: 10px;
+    }
+}
+
+/* line 2: quantity stepper + price of one */
+.qty {
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    padding: 0 2px 6px;
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--faded);
+}
+
+.stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1.5px solid var(--perforation);
+    border-radius: var(--radius-pill);
+}
+
+.step {
+    border: 0;
+    background: transparent;
+    padding: 0 7px;
+    line-height: 20px;
+    font-family: var(--mono);
+    font-size: var(--text-label);
+    color: var(--stamp);
+    cursor: pointer;
+
+    &:disabled {
+        color: var(--perforation);
+        cursor: default;
+    }
+}
+
+.count {
+    width: 4ch;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    outline: none;
+}
+
+.unit {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--faded);
+    cursor: pointer;
+
+    &.empty {
+        color: var(--perforation);
     }
 }
 
