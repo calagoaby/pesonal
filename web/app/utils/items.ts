@@ -15,14 +15,27 @@ export interface ItemRow {
     unit_amount: number
 }
 
+// An emptied quantity field holds 0 until its blur puts back 1, and a tap on Save may
+// not blur it first (iOS), so 0 counts and is sent as 1.
+function sentQuantity(row: ItemRow) {
+    return Math.max(row.quantity, 1)
+}
+
 export function lineTotal(row: ItemRow) {
-    return row.quantity * row.unit_amount
+    return sentQuantity(row) * row.unit_amount
 }
 
 // Keys count from 0 per form, not from a module-level counter: the server render and the
 // browser would each run their own counter and disagree.
+// The fallbacks read an item from an API older than quantities ({name, amount}), e.g.
+// when the web deploy lands first.
 export function toItemRows(items: ExpenseItem[]): ItemRow[] {
-    return items.map((item, index) => ({ key: index, name: item.name, quantity: item.quantity, unit_amount: item.unit_amount }))
+    return items.map((item, index) => ({
+        key: index,
+        name: item.name,
+        quantity: item.quantity ?? 1,
+        unit_amount: item.unit_amount ?? item.amount
+    }))
 }
 
 export function blankItemRow(rows: ItemRow[]): ItemRow {
@@ -45,7 +58,7 @@ export function isHalfItem(row: ItemRow) {
 export function itemsPayload(rows: ItemRow[]): ExpenseItem[] {
     return rows
         .filter(row => !isBlankItem(row))
-        .map(row => ({ name: row.name.trim(), quantity: row.quantity, unit_amount: row.unit_amount, amount: lineTotal(row) }))
+        .map(row => ({ name: row.name.trim(), quantity: sentQuantity(row), unit_amount: row.unit_amount, amount: lineTotal(row) }))
 }
 
 export function itemsTotal(rows: ItemRow[]) {
