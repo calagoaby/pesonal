@@ -12,6 +12,9 @@ use Illuminate\Contracts\Validation\Validator;
  */
 trait ValidatesItems
 {
+    /** centavos */
+    private const MAX_ITEM_PRICE = 99_999_999;
+
     /** @return array<string, mixed> */
     protected function itemsRules(): array
     {
@@ -20,11 +23,24 @@ trait ValidatesItems
             'items.*' => ['array'],
             'items.*.name' => ['required', 'string', 'max:40'],
             'items.*.quantity' => ['sometimes', $this->quantityRule()],
-            'items.*.unit_amount' => ['required_without:items.*.amount', $this->centavosRule()],
+            // A quantity needs a price of one: beside the old shape's amount (a line total)
+            // it would multiply that total instead of meaning quantity 1.
+            'items.*.unit_amount' => ['required_without:items.*.amount', 'required_with:items.*.quantity', $this->centavosRule(), $this->itemPriceCapRule()],
             // The old {name, amount} shape still means quantity 1. Beside unit_amount, a sent
             // amount is dropped unchecked: the line total is always computed (ItemList).
-            'items.*.amount' => ['exclude_with:items.*.unit_amount', 'required_without:items.*.unit_amount', $this->centavosRule()],
+            'items.*.amount' => ['exclude_with:items.*.unit_amount', 'required_without:items.*.unit_amount', $this->centavosRule(), $this->itemPriceCapRule()],
         ];
+    }
+
+    // The keypad's cap. It keeps 999 × the price inside PHP's int: past it the line total
+    // turns into a float and the sum check crashes.
+    private function itemPriceCapRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_int($value) && $value > self::MAX_ITEM_PRICE) {
+                $fail('An item price can be ₱999,999.99 at most.');
+            }
+        };
     }
 
     private function quantityRule(): Closure

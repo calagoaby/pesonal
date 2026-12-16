@@ -224,6 +224,18 @@ class ExpenseItemsTest extends TestCase
         $this->assertArrayHasKey('items.1.amount', $response->json('errors'));
     }
 
+    // 999 × a huge price overflows PHP's int; the cap must refuse it before the sum runs.
+    public function test_a_price_that_would_overflow_the_line_total_is_a_422_not_a_500(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => PHP_INT_MAX,
+            'items' => [['name' => 'Gold', 'quantity' => 999, 'unit_amount' => 10_000_000_000_000_000]],
+        ]));
+
+        $response->assertStatus(422);
+        $this->assertArrayHasKey('items.0.unit_amount', $response->json('errors'));
+    }
+
     /** @return array<string, array{mixed, string}> */
     public static function badItems(): array
     {
@@ -249,6 +261,9 @@ class ExpenseItemsTest extends TestCase
             'unit_amount zero' => [[['name' => 'Rice', 'unit_amount' => 0]], 'items.0.unit_amount'],
             'unit_amount string' => [[['name' => 'Rice', 'unit_amount' => '100']], 'items.0.unit_amount'],
             'quantity without a price' => [[['name' => 'Rice', 'quantity' => 2]], 'items.0.unit_amount'],
+            'quantity beside an old amount' => [[['name' => 'Rice', 'quantity' => 3, 'amount' => 900]], 'items.0.unit_amount'],
+            'unit_amount over the cap' => [[['name' => 'Rice', 'unit_amount' => 100_000_000]], 'items.0.unit_amount'],
+            'amount over the cap' => [[['name' => 'Rice', 'amount' => 100_000_000]], 'items.0.amount'],
         ];
     }
 

@@ -206,6 +206,9 @@ class RecurringItemsTest extends TestCase
             'unit_amount zero' => [[['name' => 'Rice', 'unit_amount' => 0]], 'items.0.unit_amount'],
             'unit_amount string' => [[['name' => 'Rice', 'unit_amount' => '100']], 'items.0.unit_amount'],
             'quantity without a price' => [[['name' => 'Rice', 'quantity' => 2]], 'items.0.unit_amount'],
+            'quantity beside an old amount' => [[['name' => 'Rice', 'quantity' => 3, 'amount' => 900]], 'items.0.unit_amount'],
+            'unit_amount over the cap' => [[['name' => 'Rice', 'unit_amount' => 100_000_000]], 'items.0.unit_amount'],
+            'amount over the cap' => [[['name' => 'Rice', 'amount' => 100_000_000]], 'items.0.amount'],
         ];
     }
 
