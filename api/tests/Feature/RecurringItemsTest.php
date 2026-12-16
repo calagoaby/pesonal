@@ -135,6 +135,52 @@ class RecurringItemsTest extends TestCase
         $this->assertSame($this->read([['name' => 'Big', 'amount' => 6000]]), $recurring->fresh()->items);
     }
 
+    public function test_create_with_quantity_reads_back_unit_and_line_total(): void
+    {
+        $response = $this->postJson('/api/recurring', $this->payload([
+            'amount' => 9000,
+            'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]],
+        ]));
+
+        $response->assertCreated();
+        $this->assertSame(
+            [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000, 'amount' => 9000]],
+            $response->json('data.items'),
+        );
+    }
+
+    public function test_quantity_pushing_line_totals_over_the_amount_is_refused(): void
+    {
+        $response = $this->postJson('/api/recurring', $this->payload([
+            'amount' => 10000,
+            'items' => [['name' => 'Water', 'quantity' => 4, 'unit_amount' => 3000]],
+        ]));
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+        $this->assertSame(0, Recurring::count());
+    }
+
+    public function test_patch_raising_a_quantity_over_the_stored_amount_is_refused(): void
+    {
+        $recurring = Recurring::factory()->create(['amount' => 9000, 'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]]]);
+
+        $response = $this->patchJson("/api/recurring/{$recurring->id}", ['items' => [['name' => 'Water', 'quantity' => 4, 'unit_amount' => 3000]]]);
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+    }
+
+    public function test_patch_lowering_amount_below_stored_line_totals_is_refused(): void
+    {
+        $recurring = Recurring::factory()->create(['amount' => 9000, 'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]]]);
+
+        $response = $this->patchJson("/api/recurring/{$recurring->id}", ['amount' => 8000]);
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+    }
+
     /** @return array<string, array{mixed, string}> */
     public static function badItems(): array
     {
@@ -153,6 +199,13 @@ class RecurringItemsTest extends TestCase
             'not an array' => ['rice', 'items'],
             'null' => [null, 'items'],
             'element not an object' => [['rice'], 'items.0'],
+            'quantity zero' => [[['name' => 'Rice', 'quantity' => 0, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity 1000' => [[['name' => 'Rice', 'quantity' => 1000, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity float' => [[['name' => 'Rice', 'quantity' => 1.5, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity string' => [[['name' => 'Rice', 'quantity' => '3', 'unit_amount' => 100]], 'items.0.quantity'],
+            'unit_amount zero' => [[['name' => 'Rice', 'unit_amount' => 0]], 'items.0.unit_amount'],
+            'unit_amount string' => [[['name' => 'Rice', 'unit_amount' => '100']], 'items.0.unit_amount'],
+            'quantity without a price' => [[['name' => 'Rice', 'quantity' => 2]], 'items.0.unit_amount'],
         ];
     }
 

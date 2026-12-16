@@ -278,6 +278,19 @@ class MaterializationTest extends TestCase
         );
     }
 
+    public function test_a_charge_copies_item_quantities(): void
+    {
+        $items = [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]];
+        $template = Recurring::factory()->create(['amount' => 9000, 'day_of_month' => 1, 'start_date' => '2026-01-01', 'items' => $items]);
+
+        $this->materialize(Carbon::create(2026, 6, 20));
+
+        $this->assertSame(
+            [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000, 'amount' => 9000]],
+            Expense::query()->where('recurring_id', $template->id)->sole()->items,
+        );
+    }
+
     public function test_editing_template_items_does_not_change_an_existing_charge(): void
     {
         $old = [['name' => 'Rice', 'amount' => 4500]];

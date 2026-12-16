@@ -135,6 +135,95 @@ class ExpenseItemsTest extends TestCase
         $this->assertSame($this->read([['name' => 'Big', 'amount' => 6000]]), $expense->fresh()->items);
     }
 
+    public function test_create_with_quantity_reads_back_unit_and_line_total(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => 9000,
+            'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]],
+        ]));
+
+        $response->assertCreated();
+        $this->assertSame(
+            [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000, 'amount' => 9000]],
+            $response->json('data.items'),
+        );
+    }
+
+    public function test_old_write_shape_still_works(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload(['items' => [['name' => 'Rice', 'amount' => 4500]]]));
+
+        $response->assertCreated();
+        $this->assertSame($this->read([['name' => 'Rice', 'amount' => 4500]]), $response->json('data.items'));
+    }
+
+    public function test_quantity_pushing_line_totals_over_the_amount_is_refused(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => 10000,
+            'items' => [['name' => 'Water', 'quantity' => 4, 'unit_amount' => 3000]],
+        ]));
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+        $this->assertSame(0, Expense::count());
+    }
+
+    public function test_patch_raising_a_quantity_over_the_stored_amount_is_refused(): void
+    {
+        $expense = Expense::factory()->create(['amount' => 9000, 'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]]]);
+
+        $response = $this->patchJson("/api/expenses/{$expense->id}", ['items' => [['name' => 'Water', 'quantity' => 4, 'unit_amount' => 3000]]]);
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+    }
+
+    public function test_patch_lowering_amount_below_stored_line_totals_is_refused(): void
+    {
+        $expense = Expense::factory()->create(['amount' => 9000, 'items' => [['name' => 'Water', 'quantity' => 3, 'unit_amount' => 3000]]]);
+
+        $response = $this->patchJson("/api/expenses/{$expense->id}", ['amount' => 8000]);
+
+        $response->assertStatus(422);
+        $this->assertSame([self::OVER], $response->json('errors.items'));
+    }
+
+    public function test_a_sent_amount_is_ignored_beside_unit_amount(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => 1000,
+            'items' => [['name' => 'Fish', 'quantity' => 2, 'unit_amount' => 500, 'amount' => 99999]],
+        ]));
+
+        $response->assertCreated();
+        $this->assertSame(1000, $response->json('data.items.0.amount'));
+    }
+
+    public function test_an_invalid_sent_amount_beside_unit_amount_is_not_checked(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => 1000,
+            'items' => [['name' => 'Fish', 'quantity' => 2, 'unit_amount' => 500, 'amount' => 'abc']],
+        ]));
+
+        $response->assertCreated();
+        $this->assertSame(1000, $response->json('data.items.0.amount'));
+    }
+
+    // exclude_with must look at the same element only: one new-shape item must not
+    // switch off the amount check of an old-shape item beside it.
+    public function test_an_old_shape_item_beside_a_new_one_still_needs_a_valid_amount(): void
+    {
+        $response = $this->postJson('/api/expenses', $this->payload([
+            'amount' => 100000,
+            'items' => [['name' => 'Fish', 'unit_amount' => 500], ['name' => 'Rice', 'amount' => 0]],
+        ]));
+
+        $response->assertStatus(422);
+        $this->assertArrayHasKey('items.1.amount', $response->json('errors'));
+    }
+
     /** @return array<string, array{mixed, string}> */
     public static function badItems(): array
     {
@@ -153,6 +242,13 @@ class ExpenseItemsTest extends TestCase
             'not an array' => ['rice', 'items'],
             'null' => [null, 'items'],
             'element not an object' => [['rice'], 'items.0'],
+            'quantity zero' => [[['name' => 'Rice', 'quantity' => 0, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity 1000' => [[['name' => 'Rice', 'quantity' => 1000, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity float' => [[['name' => 'Rice', 'quantity' => 1.5, 'unit_amount' => 100]], 'items.0.quantity'],
+            'quantity string' => [[['name' => 'Rice', 'quantity' => '3', 'unit_amount' => 100]], 'items.0.quantity'],
+            'unit_amount zero' => [[['name' => 'Rice', 'unit_amount' => 0]], 'items.0.unit_amount'],
+            'unit_amount string' => [[['name' => 'Rice', 'unit_amount' => '100']], 'items.0.unit_amount'],
+            'quantity without a price' => [[['name' => 'Rice', 'quantity' => 2]], 'items.0.unit_amount'],
         ];
     }
 
